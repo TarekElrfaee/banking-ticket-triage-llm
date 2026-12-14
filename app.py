@@ -3,11 +3,12 @@ import time
 import joblib
 import numpy as np
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 from sentence_transformers import SentenceTransformer
 
 st.set_page_config(
-    page_title="Banking Ticket Triage Router",
+    page_title="Banking Ticket Triage & Topic Discovery",
     page_icon="🏦",
     layout="wide"
 )
@@ -19,21 +20,24 @@ def load_pipeline():
     clf = joblib.load("ticket_router_clf.joblib")
     embed_model = SentenceTransformer(config["embedding_model"], device="cpu")
     desc_vecs = embed_model.encode(config["intent_descriptions"], normalize_embeddings=True)
-    return config, clf, embed_model, desc_vecs
+    with open("topic_discovery.json", "r") as f:
+        discovery = json.load(f)
+    return config, clf, embed_model, desc_vecs, discovery
 
-config, clf, embed_model, desc_vecs = load_pipeline()
+config, clf, embed_model, desc_vecs, discovery = load_pipeline()
 clean_names = config["clean_names"]
 
-st.title("🏦 Multi-Paradigm Support Ticket Triage Router")
+st.title("🏦 End-to-End Support Ticket Discovery & Triage Pipeline")
 st.caption(
-    "End-to-end NLP classification & confidence-based routing pipeline built on Banking77 "
-    "(DeBERTa-v3 NLI vs. Zero-Shot Embeddings vs. Frozen BGE + Logistic Regression vs. FLAN-T5)."
+    "Unsupervised Topic Discovery (BERTopic: BGE + UMAP + HDBSCAN + FLAN-T5 Naming) "
+    "→ Supervised Confidence-Gated Routing (Banking77)."
 )
 
-tab_single, tab_batch, tab_eval = st.tabs([
+tab_single, tab_batch, tab_eval, tab_topics = st.tabs([
     "🎯 Single Ticket Triage",
     "📂 Batch Queue Processing",
-    "📊 Benchmark & Error Analysis"
+    "📊 Benchmark & Error Analysis",
+    "🗺️ Unsupervised Topic Discovery (Ch. 5)"
 ])
 
 # ==========================================
@@ -185,3 +189,43 @@ with tab_eval:
         errors_df = eval_df[eval_df["true_label"] != eval_df["pred_label"]].sort_values("confidence", ascending=False)
         st.caption(f"Showing all {len(errors_df)} errors out of 400 test tickets:")
         st.dataframe(errors_df, width="stretch", hide_index=True)
+
+# ==========================================
+# TAB 4: UNSUPERVISED TOPIC DISCOVERY (CH. 5)
+# ==========================================
+with tab_topics:
+    st.subheader("Unsupervised Topic Modeling on Raw Support Logs (BERTopic Pipeline)")
+    st.markdown(
+        "Before training a supervised router, raw unlabeled tickets are clustered via "
+        "**BGE Embeddings → UMAP → HDBSCAN → c-TF-IDF + 1-Shot FLAN-T5 Naming**."
+    )
+
+    s = discovery["summary"]
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Unlabeled Tickets", f"{s['total_tickets']:,}")
+    m2.metric("Discovered Clusters", s["discovered_topics"], f"vs {s['ground_truth_intents']} base intents")
+    m3.metric("Clustering NMI Score", f"{s['nmi_score']:.4f}")
+    m4.metric("Outliers Reduced", f"{s['outliers_before']} → {s['outliers_after']}", "0.0% unclustered")
+
+    points_df = pd.DataFrame(discovery["points"])
+    topics_df = pd.DataFrame(discovery["topics"])
+
+    fig = px.scatter(
+        points_df,
+        x="x",
+        y="y",
+        color="llm_title",
+        hover_data={"x": False, "y": False, "topic_id": True, "true_intent": True, "text": True},
+        title="2D UMAP Semantic Projection of 3,215 Banking Support Tickets",
+        height=560
+    )
+    fig.update_traces(marker=dict(size=5, opacity=0.8))
+    fig.update_layout(legend_title_text="LLM-Generated Queue Label")
+    st.plotly_chart(fig, width="stretch")
+
+    st.subheader("Discovered Queues: Raw c-TF-IDF Keywords vs. 1-Shot FLAN-T5 Labels")
+    st.dataframe(
+        topics_df[["topic_id", "count", "llm_title", "ctfidf_keywords", "sample_ticket"]],
+        width="stretch",
+        hide_index=True
+    )
