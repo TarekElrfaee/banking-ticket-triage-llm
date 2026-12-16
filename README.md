@@ -34,3 +34,22 @@ git clone [https://github.com/](https://github.com/)<your-github-username>/banki
 cd banking-ticket-triage-llm
 pip install -r requirements.txt
 streamlit run app.py
+
+
+
+
+
+Hello Tarek,
+
+Thank you for your interest in the SME role.
+
+I'm pleased to let you know that you meet the eligibility criteria and will move on to the next step, the interview.
+
+Interview requirements
+
+Prepare a short PowerPoint case study on what you would add to make BA Wave 0 more effective if selected, apart from supporting your colleagues.
+Examples: faster learning for new agents, trackers, quick-reference guides, ways to lift sales and quality.
+The presentation must be no longer than 10 minutes.
+Share your presentation by the start of your shift on Friday and reply to confirm you've received this email.
+Date and time: Friday, 18 Dec '26 (time will be shared shortly)
+Note: The SME task is planned for 2 months and may be shortened or extended based on business needs.
